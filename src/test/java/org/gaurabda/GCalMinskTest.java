@@ -30,7 +30,7 @@ public class GCalMinskTest extends AGaurabdaTest {
                     ym.getMonthValue(), ym.lengthOfMonth());
             String gcalXml = GCalManager.nativeGCal4Query(query);
             System.out.println(query + " => " + gcalXml.length() + " bytes");
-            File file = new File("target/Minsk/" + year, "month_" + month + ".fst.xml");
+            File file = new File(System.getProperty("buildDir", "target") + "/Minsk/" + year, "month_" + month + ".fst.xml");
             FileUtils.writeStringToFile(file, gcalXml);
         }
     }

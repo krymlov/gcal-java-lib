@@ -72,7 +72,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class EkadasiAppKyivTest extends AGaurabdaTest {
 
     static final File APP = new File("etc/ekadasi-app");
-    static final File OUT = new File("target/ekadasi-app");
+    static final File OUT = new File(System.getProperty("buildDir", "target"), "ekadasi-app");
     static final ZoneId KYIV = ZoneId.of("Europe/Kiev");
     static final DateTimeFormatter GCAL_DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
     static final DateTimeFormatter SHOW = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");

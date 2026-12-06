@@ -76,6 +76,9 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.6</version>
                 <configuration>
+                    <systemPropertyVariables>
+                        <buildDir>${project.build.directory}</buildDir>
+                    </systemPropertyVariables>
                     <argLine>-Djava.library.path="${basedir}/libs;${java.library.path}"</argLine>
                     <additionalClasspathElements>
                         <additionalClasspathElement>ephe</additionalClasspathElement>
@@ -84,4 +87,17 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <id>tmpdisk</id>
+            <activation>
+                <property>
+                    <name>env.TEMP</name>
+                </property>
+            </activation>
+            <build>
+                <directory>${env.TEMP}/libs/${project.artifactId}/target</directory>
+            </build>
+        </profile>
+    </profiles>
 </project>

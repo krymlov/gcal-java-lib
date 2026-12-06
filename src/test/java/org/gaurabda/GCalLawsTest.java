@@ -313,8 +313,9 @@ public class GCalLawsTest extends AGaurabdaTest {
 
     private static boolean survives(String... args) throws IOException, InterruptedException {
         File basedir = new File(System.getProperty("basedir", System.getProperty("user.dir")));
-        String classpath = new File(basedir, "target/classes") + File.pathSeparator
-            + new File(basedir, "target/test-classes");
+        File buildDir = new File(System.getProperty("buildDir", new File(basedir, "target").getPath()));
+        String classpath = new File(buildDir, "classes") + File.pathSeparator
+            + new File(buildDir, "test-classes");
 
         List<String> command = new ArrayList<>(Arrays.asList(
             new File(System.getProperty("java.home"), "bin/java").getPath(),
@@ -323,7 +324,7 @@ public class GCalLawsTest extends AGaurabdaTest {
             OwnProcess.class.getName()));
         Collections.addAll(command, args);
 
-        File output = new File(basedir, "target/own-process.txt");
+        File output = new File(buildDir, "own-process.txt");
         Process process = new ProcessBuilder(command).directory(basedir).redirectErrorStream(true)
             .redirectOutput(output).start();
         assertTrue(process.waitFor(60, TimeUnit.SECONDS), "still running: " + command);
