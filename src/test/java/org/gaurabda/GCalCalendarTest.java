@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * q=calendar: what must hold for every day of any month, and daylight saving time.
  * <p>
- * The output buffer of the library is 64 KB (XMLOut in astro_w.cpp, a deliberate limit),
- * so a calendar is asked one month at a time.
+ * A calendar is asked one month at a time, as the applications do; the output buffer used to be
+ * 64 KB and now grows (XMLOut in astro_w.cpp), a year in one query is in {@link GCalLawsTest}.
  *
  * @author Yura Krymlov
  * @version 1.0, 2026-10

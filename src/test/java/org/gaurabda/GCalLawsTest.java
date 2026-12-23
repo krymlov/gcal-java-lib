@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * What must hold for any date and any place, where the neighbouring tests look closely at one year:
  * the calendar is continuous, the Sun moves as it should, and the library's answers to arguments
- * outside the expected range are pinned, including the ones that end the process.
+ * outside the expected range are pinned, including the ones that used to end the process.
  */
 public class GCalLawsTest extends AGaurabdaTest {
     private static final int[] YEARS = {1900, 1999, 2000, 2023, 2100};
@@ -204,17 +204,13 @@ public class GCalLawsTest extends AGaurabdaTest {
         assertEquals(LocalDate.of(2400, 1, 2), turn.get(3).date);
     }
 
-    /**
-     * DEFECT: with no days to show the header of the first month is never written, while its
-     * closing tag is, so the XML does not parse.
-     */
     @Test
-    void noDaysCloseAMonthThatWasNeverOpened() {
-        for (int count : new int[]{0, -5}) {
+    void withNoDaysThereIsNoMonthEither() {
+        for (int count : new int[]{0, -5, -100}) {
             String answer = result(calendar(KYIV, 2024, 1, 1, count, ""));
 
             assertTrue(days(answer).isEmpty(), "tc=" + count);
-            assertTrue(answer.contains("</masa>"), answer);
+            assertFalse(answer.contains("</masa>"), answer);
             assertFalse(answer.contains("<masa"), answer);
         }
     }
@@ -293,9 +289,9 @@ public class GCalLawsTest extends AGaurabdaTest {
         assertTrue(xml.getBytes(StandardCharsets.UTF_8).length < XML_OUT_SIZE);
     }
 
-    // ------------------------------------------------------- what ends the process
+    // ------------------------------------------------------- what used to end the process
 
-    /** Asks on its own JVM: these queries cannot be asked here, the test run would die with them. */
+    /** Asks on its own JVM: should one of these queries end the process again, the test run goes on. */
     public static final class OwnProcess {
         public static void main(String[] args) {
             String query = null;
@@ -305,6 +301,8 @@ public class GCalLawsTest extends AGaurabdaTest {
                 char[] letters = new char[Integer.parseInt(args[1])];
                 Arrays.fill(letters, 'x');
                 query = new String(letters);
+            } else if ("query".equals(args[0])) {
+                query = args[1];
             }
             GCalManager.nativeGCal4Query(query);
             System.out.println("survived");
@@ -340,26 +338,65 @@ public class GCalLawsTest extends AGaurabdaTest {
         assertTrue(survives("days", "120"));
     }
 
-    /** DEFECT: past the 64 KB of the result buffer the native code writes on, and the JVM dies. */
     @Test
-    void aYearOfDaysInOneQueryEndsTheProcess() throws Exception {
-        assertFalse(survives("days", "366"));
+    void aYearOfDaysInOneQueryLeavesTheProcessAlive() throws Exception {
+        assertTrue(survives("days", "366"));
     }
 
     @Test
-    void aQueryJustBelowTheLimitIsRefusedQuietly() throws Exception {
+    void aLongQueryLeavesTheProcessAlive() throws Exception {
         assertTrue(survives("letters", "1023"));
+        assertTrue(survives("letters", "1024"));
+        assertTrue(survives("letters", "20000"));
     }
 
-    /** DEFECT: from 1024 characters on the process exits at once, without so much as a crash report. */
     @Test
-    void aQueryOf1024CharactersEndsTheProcess() throws Exception {
-        assertFalse(survives("letters", "1024"));
+    void aNullQueryLeavesTheProcessAlive() throws Exception {
+        assertTrue(survives("null"));
     }
 
-    /** DEFECT: a null query is handed straight to the JNI layer, and the JVM dies. */
     @Test
-    void aNullQueryEndsTheProcess() throws Exception {
-        assertFalse(survives("null"));
+    void argumentsFarOutOfRangeLeaveTheProcessAlive() throws Exception {
+        assertTrue(survives("query", "q=calendar" + KYIV + "&ty=2024&tm=1&td=1&tc=-100"));
+        assertTrue(survives("query", "q=calendar" + KYIV + "&ty=2024&tm=1000000&td=1&tc=1"));
+        assertTrue(survives("query", "q=calendar&la=50&lo=99999999999999999999999&ty=2024&tm=1&td=1&tc=1"));
+    }
+
+    // ------------------------------------------------------- the same queries, their answers
+
+    @Test
+    void aYearInOneQueryIsTheTwelveMonths() {
+        List<Day> year = days(calendar(KYIV, 2024, 1, 1, 366, ""));
+        List<Day> months = yearOf(KYIV, 2024);
+
+        assertEquals(366, year.size());
+        for (int i = 0; i < 366; i++) {
+            assertEquals(months.get(i).date, year.get(i).date);
+            assertEquals(months.get(i).tithi, year.get(i).tithi, year.get(i).date.toString());
+            assertEquals(months.get(i).sunrise, year.get(i).sunrise, year.get(i).date.toString());
+        }
+    }
+
+    @Test
+    void whatCannotBeCalculatedHasNoAnswer() {
+        String date = "&ty=2024&tm=1&td=1&tc=1";
+
+        assertNull(GCalManager.nativeGCal4Query(null));
+        for (String wrong : new String[]{"&ty=4000", "&ty=-4000", "&tm=14", "&tm=-1", "&td=32", "&td=-1",
+            "&tc=3661", "&th=-1", "&th=26", "&gm=13", "&gm=-1", "&gp=2", "&gt=0", "&gt=16", "&lt=25",
+            "&la=361", "&lo=-361", "&lo=99999999999999999999999"}) {
+            assertNull(GCalManager.nativeGCal4Query("q=calendar" + KYIV + date + wrong), wrong);
+        }
+        assertNotNull(GCalManager.nativeGCal4Query("q=calendar" + KYIV + "&ty=3999&tm=12&td=31&tc=31"));
+        assertNotNull(GCalManager.nativeGCal4Query("q=calendar" + KYIV + "&ty=2024&tm=1&td=1&tc=3660"));
+    }
+
+    @Test
+    void manyArgumentsAreAllRead() {
+        StringBuilder many = new StringBuilder("q=calendar" + KYIV);
+        for (int i = 0; i < 200; i++) many.append("&unknown=").append(i);
+
+        assertEquals(result(calendar(KYIV, 2024, 1, 1, 2, "")),
+            result(GCalManager.nativeGCal4Query(many + "&ty=2024&tm=1&td=1&tc=2")));
     }
 }

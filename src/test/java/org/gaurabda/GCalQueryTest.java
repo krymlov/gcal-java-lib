@@ -7,6 +7,7 @@ package org.gaurabda;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -23,9 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The query kinds other than q=calendar and q=sankranti (see {@link GCalCalendarTest} and
  * {@link SankrantiTest}), the query string itself and the state between calls. The values are
  * those of Kyiv 2024.
- * <p>
- * Not asked here: q=gcalendar (a whole Gaurabda year, over the 64 KB of the output buffer -
- * a deliberate limit) and q=appday (returns the buffer of a TString already destroyed).
  * <p>
  * The numbering of masas differs between the queries: q=gtithi takes gm from 0 for
  * Madhusudana (7 = Kesava), q=next and q=gnaksatra take it from 1 (3 = Vamana), q=masastart
@@ -205,5 +203,65 @@ public class GCalQueryTest extends AGaurabdaTest {
         query("q=sankranti" + GCalCalendarTest.MAYAPUR + "&ty=1980&tm=1&td=1&tc=366");
         assertEquals(first, query(kyiv));
         assertNotEquals(first, query("q=calendar" + GCalCalendarTest.SYDNEY + "&ty=2024&tm=3&td=29&tc=4"));
+    }
+
+    @Test
+    void testGCalendarIsTheGaurabdaYear() {
+        // from the first day of 538 (q=firstday of 2024) to the day before that of 539
+        List<GCalCalendarTest.Day> days = GCalCalendarTest.days(query("q=gcalendar" + KYIV + "&ty=2024"));
+        String next = attr(query("q=firstday" + KYIV + "&ty=2025"), "<firstday date=\"([^\"]+)\"");
+
+        assertEquals("2024-03-26", days.get(0).date.toString());
+        assertEquals(LocalDate.parse(next, GCalCalendarTest.DATE).minusDays(1), days.get(days.size() - 1).date);
+        for (GCalCalendarTest.Day day : days) assertEquals(538, day.gyear, day.date.toString());
+    }
+
+    @Test
+    void testAppDay() {
+        String appday = "q=appday" + KYIV + "&ty=2024&tm=1&td=1&th=10";
+        String xml = query(appday);
+
+        assertTrue(xml.startsWith("<xml>\n\t<request name=\"AppDay\""), xml);
+        assertTrue(xml.endsWith("</xml>\n"), xml);
+        assertEquals("Pancami", attr(xml, "<tithi name=\"([^\"]+)\""));
+        assertEquals("Purva-phalguni", attr(xml, "<naksatra name=\"([^\"]+)\""));
+        assertEquals("Narayana", attr(xml, "<masa name=\"([^\"]+)\""));
+        assertEquals("537", attr(xml, "<gaurabda value=\"(\\d+)\""));
+        for (int i = 0; i < 50; i++) assertEquals(xml, query(appday));
+    }
+
+    @Test
+    void testPercentEncoding() {
+        String date = "&lo=30.5&lt=2&ty=2024&tm=1&td=1&tc=40";
+        assertEquals(query("q=sankranti&lc=New York&la=50.45" + date),
+                query("q=sankranti&lc=New%20York&la=50%2E45" + date));
+        assertEquals(query("q=sankranti&lc=New York&la=50.45" + date),
+                query("q=sankranti&lc=New+York&la=50.45" + date));
+
+        // UTF-8, two and four bytes a letter; not UTF-8 at all; '%' that starts no code
+        assertEquals("\u041a\u0438\u0457\u0432 ", place(query("q=sankranti&lc=%D0%9A%D0%B8%D1%97%D0%B2" + date)));
+        assertEquals("\ud83c\udf15 ", place(query("q=sankranti&lc=%F0%9F%8C%95" + date)));
+        assertEquals("A\ufffd ", place(query("q=sankranti&lc=A%D0" + date)));
+        assertEquals("100% ", place(query("q=sankranti&lc=100%" + date)));
+    }
+
+    @Test
+    void testPlaceNameIsEscaped() {
+        assertEquals("A&quot;&lt;b&gt;&amp; ",
+                place(query("q=sankranti&lc=A\"<b>%26&la=50&lo=30&ty=2024&tm=1&td=1&tc=1")));
+    }
+
+    private static String place(String xml) {
+        return attr(xml, "<arg name=\"location\" val=\"([^\"]*)\"");
+    }
+
+    @Test
+    void testMasaThatIsNotInTheYear() {
+        // Purusottama-adhika came in 2020, 2023 and 2026 only
+        String xml = query("q=gtithi" + KYIV + "&ty=2020&tye=2027&gm=12&gp=0&gt=11");
+        assertEquals(Arrays.asList("13 Oct 2020", "11 Aug 2023", "11 Jun 2026"), all(xml, "date=\"([^\"]+)\""));
+
+        assertEquals("2 Aug 2023", attr(query("q=gnaksatra" + KYIV + "&gy=537&gm=12"), "<day date=\"([^\"]+)\""));
+        assertNull(GCalManager.nativeGCal4Query("q=gnaksatra" + KYIV + "&gy=538&gm=12"));
     }
 }
